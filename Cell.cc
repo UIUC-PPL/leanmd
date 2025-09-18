@@ -11,9 +11,10 @@ Cell::Cell() : inbrs(NUM_NEIGHBORS), stepCount(1), updateCount(0), computesList(
 
   // starting random generator
   srand48(myid);
-
+  red_forces.resize(myNumParts);
   // Particle initialization
   for(int i = 0; i < myNumParts; i++) {
+    red_forces[i] = 0.0;
     particles.push_back(Particle());
     particles[i].mass = HYDROGEN_MASS;
 
@@ -28,13 +29,13 @@ Cell::Cell() : inbrs(NUM_NEIGHBORS), stepCount(1), updateCount(0), computesList(
   }
 
   energy[0] = energy[1] = 0;
-  setMigratable(false);
+  setMigratable(true);
 }
 
 //constructor for chare object migration
 Cell::Cell(CkMigrateMessage *msg): CBase_Cell(msg) {
   usesAtSync = true;
-  setMigratable(false);
+  setMigratable(true);
   delete msg;
 }  
 
@@ -89,8 +90,8 @@ void Cell::createComputes() {
 //call multicast section creation
 void Cell::createSection() {
   //knit the computes into a section
-  mCastSecProxy = CProxySection_Compute::ckNew(computeArray.ckGetArrayID(), &computesList[0], computesList.size(), bFactor);
-  mCastSecProxy.setReductionClient(new CkCallback(CkReductionTarget(Cell,reduceForces), thisProxy(thisIndex.x, thisIndex.y, thisIndex.z)));
+//  mCastSecProxy = CProxySection_Compute::ckNew(computeArray.ckGetArrayID(), &computesList[0], computesList.size(), bFactor);
+//  mCastSecProxy.setReductionClient(new CkCallback(CkReductionTarget(Cell,reduceForces), thisProxy(thisIndex.x, thisIndex.y, thisIndex.z)));
 }
 
 // Function to start interaction among particles in neighboring cells as well as its own particles
@@ -102,7 +103,14 @@ void Cell::sendPositions() {
   for(int i = 0; i < len; ++i)
     msg->part[i] = particles[i].pos;
 
-  mCastSecProxy.calculateForces(msg);
+  for(int j=0;j<computesList.size();j++) {
+    ParticleDataMsg* msg = new (len) ParticleDataMsg(thisIndex.x, thisIndex.y, thisIndex.z, len);
+
+    for(int i = 0; i < len; ++i)
+      msg->part[i] = particles[i].pos;
+    computeArray(computesList[j]).calculateForces(msg);
+  } 
+//  mCastSecProxy.calculateForces(msg);
 }
 
 //send the atoms that have moved beyond my cell to neighbors
@@ -153,8 +161,15 @@ void Cell::migrateToCell(Particle p, int &px, int &py, int &pz) {
   else if (p.pos.z > (z+CELL_SIZE_Z)) pz = 1;
 }
 
+void Cell::fake_reduction(vec3* forces, int n) {
+  if(n > red_forces.size())
+    red_forces.resize(n);
+  for(int i=0;i<n /*&& i<myNumParts*/;i++)
+    red_forces[i] += forces[i];
+}
+
 // Function to update properties (i.e. acceleration, velocity and position) in particles
-void Cell::updateProperties(vec3 *forces) {
+void Cell::updateProperties(/*vec3 *forces*/) {
   int i;
   double powTen, powTwenty, realTimeDeltaVel, invMassParticle;
   powTen = pow(10.0, 10);
@@ -169,12 +184,13 @@ void Cell::updateProperties(vec3 *forces) {
     }
     // applying kinetic equations
     invMassParticle = 1 / particles[i].mass;
-    particles[i].acc = forces[i] * invMassParticle; // in m/sec^2
+    particles[i].acc = red_forces[i] * invMassParticle; // in m/sec^2
     particles[i].vel += particles[i].acc * realTimeDeltaVel; // in A/fs
 
     limitVelocity(particles[i]);
 
     particles[i].pos += particles[i].vel * DEFAULT_DELTA; // in A
+    red_forces[i] = 0.0;
   }
 }
 
@@ -220,7 +236,8 @@ void Cell::pup(PUP::er &p) {
   PUParray(p, energy, 2);
 
   p | computesList;
-
+  p | red_forces;
+/*
   p | mCastSecProxy;
   //adjust the multicast tree to give best performance after moving
   if (p.isUnpacking()){
@@ -232,5 +249,6 @@ void Cell::pup(PUP::er &p) {
       mCastSecProxy.setReductionClient(new CkCallback(CkReductionTarget(Cell,reduceForces), thisProxy(thisIndex.x, thisIndex.y, thisIndex.z)));
     }
   }
+*/
 }
 

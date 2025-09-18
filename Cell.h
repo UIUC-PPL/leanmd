@@ -21,7 +21,7 @@ struct ParticleDataMsg : public CkMcastBaseMsg, public CMessage_ParticleDataMsg 
     PUParray(p, part, lengthAll);
   } 
 };
-
+/*
 class CellMap : public CkArrayMap {
   int num_x, num_y, num_z, num_yz;
   float ratio;
@@ -42,7 +42,7 @@ class CellMap : public CkArrayMap {
     return (int)(patchID * ratio);
   }
 };
-
+*/
 //chare used to represent a cell
 class Cell : public CBase_Cell {
 private:
@@ -52,6 +52,7 @@ private:
   std::vector<Particle> particles;
   // my compute locations
   std::vector<CkArrayIndex6D> computesList;
+  std::vector<vec3> red_forces;
   // to count the number of steps, and decide when to stop
   int stepCount;
   // number of atoms in my cell
@@ -65,7 +66,8 @@ private:
   int numReadyCheckpoint;
   void migrateToCell(Particle p, int &px, int &py, int &pz);
   // updates properties after receiving forces from computes
-  void updateProperties(vec3 *forces);
+  void updateProperties(/*vec3 *forces*/);
+  void fake_reduction(vec3* data, int n);
   // limit velcities to an upper limit
   void limitVelocity(Particle &p);
   // particles going out of right enters from left
