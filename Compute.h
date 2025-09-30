@@ -9,6 +9,10 @@ class Compute : public CBase_Compute {
     Compute_SDAG_CODE
     int stepCount;  //current step number
     double energy[2]; //store potential energy
+#if 1
+    int setm1, setm2;
+    int x1, y1, z1, x2, y2, z2;
+#endif
     //handles to differentiate the two multicast sections I am part of
     CkSectionInfo mcast1;     
     CkSectionInfo mcast2;

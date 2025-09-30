@@ -49,20 +49,22 @@ mainmodule leanmd {
   message ParticleDataMsg{
     vec3 part[];
   };
-
+/*
   group CellMap {
     entry CellMap(int cell_x, int cell_y, int cell_z);
   }
-
+*/
   //chares to house atoms
   array [3D] Cell {
     entry Cell();  
     entry void createComputes();    //call to insert computes that I need  
+    entry void fake_reduction(vec3 data[n],int n);
     entry void receiveParticles(const std::vector<Particle> &updates);   //receive atoms that have migrated to neighboring cells to me
     entry void ResumeFromSync();    //resume from here after load balancing
     entry [reductiontarget] void startCheckpoint(); //reduction to start checkpointing
     entry void recvCheckPointDone();  //checkpointing done, resume application
-    entry [reductiontarget] void reduceForces(vec3 forces[n], int n);   //receives forces from my computes on my atoms
+//    entry [reductiontarget] void reduceForces(vec3 forces[n], int n);   //receives forces from my computes on my atoms
+    entry void reduceForces_dummy();
 
     //function to perform iterations for Cells
     entry void run() {
@@ -73,11 +75,18 @@ mainmodule leanmd {
       serial { createSection(); }
 
       for(stepCount = 1; stepCount <= finalStepCount; stepCount++) {
+
         //send current atom positions to my computes 
-        serial { sendPositions(); } 
+        serial { sendPositions(); 
+        if (thisIndex.x==0 && thisIndex.y==0 && thisIndex.z==0) {
+          {CkStartQD(CkCallback(CkIndex_Cell::reduceForces_dummy(), thisProxy));}
+          }
+        } 
 
         //update properties of atoms using new force values 
-        when reduceForces(vec3 forces[n], int n) serial { updateProperties(forces); }
+        when reduceForces_dummy() serial { updateProperties();
+        }
+//        when reduceForces(vec3 forces[n], int n) serial { updateProperties(forces); }
 
         if ((stepCount %  MIGRATE_STEPCOUNT) == 0) {
           //send atoms that have moved beyond my cell to neighbors
@@ -93,8 +102,8 @@ mainmodule leanmd {
         }
 
         if (thisIndex.x == 0 && thisIndex.y == 0 && thisIndex.z == 0) serial {
-          CkPrintf("Step %d Benchmark Time %lf ms/step\n", 
-          stepCount, ((CkWallTimer() - stepTime))*1000);
+          CkPrintf("Step %d Benchmark Time %lf ms/step with num pes %d\n", 
+          stepCount, ((CkWallTimer() - stepTime))*1000, CkNumPes());
           stepTime = CkWallTimer();
         }
 

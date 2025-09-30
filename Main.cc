@@ -81,13 +81,14 @@ Main::Main(CkArgMsg* m) {
   	checkptStrategy = 0;
     logs = m->argv[cur_arg];
   }
-
+/*
   CProxy_CellMap cellMap = CProxy_CellMap::ckNew(cellArrayDimX, 
     cellArrayDimY, cellArrayDimZ);
   CkArrayOptions opts(cellArrayDimX, cellArrayDimY, cellArrayDimZ);
   opts.setMap(cellMap);
+*/
   //create a 3D Patch array (with a uniform distribution)
-  cellArray = CProxy_Cell::ckNew(opts);
+  cellArray = CProxy_Cell::ckNew(cellArrayDimX, cellArrayDimY, cellArrayDimZ/*opts*/);
 
   //create an empty 6D computer array to be filled in by Cells
   computeArray = CProxy_Compute::ckNew();

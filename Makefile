@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 # to be set appropiately
-CHARMBASE      = $(HOME)/charms/charm/net-linux-x86_64
+CHARMBASE      = /Users/advaittahilyani/PPL/charm/mpi-darwin-arm8
 CHARMC         = $(CHARMBASE)/bin/charmc
 
 OPTS            = -O3
